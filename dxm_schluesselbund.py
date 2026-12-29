@@ -12,6 +12,7 @@ import sys
 import dxm_ordner
 
 DIENST = dxm_ordner.NAME
+DIENST_FRUEHER = dxm_ordner.NAME_FRUEHER    # Einträge aus der Zeit vor der Umbenennung
 
 
 def verfuegbar():
@@ -39,11 +40,21 @@ def speichern(konto, geheim):
 
 
 def lesen(konto):
-    """Das gespeicherte Geheimnis oder „“ (kein Eintrag, Zugriff abgelehnt)."""
+    """Das gespeicherte Geheimnis oder „“ (kein Eintrag, Zugriff abgelehnt). Ein Eintrag noch unter dem früheren
+    Programmnamen wird einmal unter den neuen übernommen und der alte gelöscht."""
     if not verfuegbar():
         return ""
+    geheim = _lesen(DIENST, konto)
+    if not geheim:
+        geheim = _lesen(DIENST_FRUEHER, konto)
+        if geheim and speichern(konto, geheim):
+            _entfernen(DIENST_FRUEHER, konto)
+    return geheim
+
+
+def _lesen(dienst, konto):
     try:
-        r = subprocess.run(["security", "find-generic-password", "-s", DIENST, "-a", konto, "-g"],
+        r = subprocess.run(["security", "find-generic-password", "-s", dienst, "-a", konto, "-g"],
                            capture_output=True, timeout=30)
     except Exception:
         return ""
@@ -70,8 +81,13 @@ def lesen(konto):
 def loeschen(konto):
     if not verfuegbar():
         return
+    _entfernen(DIENST, konto)
+    _entfernen(DIENST_FRUEHER, konto)
+
+
+def _entfernen(dienst, konto):
     try:
-        subprocess.run(["security", "delete-generic-password", "-s", DIENST, "-a", konto],
+        subprocess.run(["security", "delete-generic-password", "-s", dienst, "-a", konto],
                        capture_output=True, timeout=30)
     except Exception:
         pass
