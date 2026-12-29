@@ -21,6 +21,16 @@
 !/ui/
 !/widgets/
 !/hamlib-win64/
+!/packaging/
+# Bau-Ausgaben der Apps (packaging/build_mac.sh, packaging/build_windows.ps1)
+/packaging/build/
+/packaging/dist/
+# selbst gebauter macOS-Decoder (ohne .exe) – kommt in die App, nicht ins Repository
+/decoder/dxm_ft8
+/decoder/dxm_ft8tx
+/decoder/dxm_tx
+.venv/
+.DS_Store
 
 # alte Dateien aus der Zeit vor der DX Expedition
 /DX-Monitor*

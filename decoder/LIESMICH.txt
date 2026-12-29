@@ -84,9 +84,16 @@ Dateien
                       lib/ zusammen, bauen_lq.py und bauen_js8.py in lq_lib bzw. im JS8Call-Quelltext
 
 Bauen
-  FT8:  1. WSJT-X 3.0.2 Quelltext holen (github.com/WSJTX/wsjtx)
-        2. In resolve.py den Pfad SRC auf dessen Ordner lib setzen
+  FT8:  1. WSJT-X 3.0.2 Quelltext holen (github.com/WSJTX/wsjtx, git clone --branch v3.0.2)
+        2. Umgebungsvariable WSJTX_LIB auf dessen Ordner lib setzen
         3. python resolve.py x86_64-w64-mingw32-gfortran build/win "-lfftw3f-3"
+           (ebenso resolve_tx.py und resolve_tx_alle.py für die Sender)
+        Windows mit MSYS2 (Umgebung UCRT64: pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-fftw,
+        C:\msys64\ucrt64\bin in den PATH):  python resolve.py gfortran build\win "-static -lfftw3f"
+        -> exe-Dateien ohne Zusatz-DLLs
+        macOS (Homebrew: brew install gcc fftw):
+           python3 resolve.py gfortran build/mac "-L/opt/homebrew/lib -lfftw3f"
+           -> dxm_ft8, dxm_ft8tx, dxm_tx (ohne .exe); die macOS-App baut packaging/build_mac.sh
   LQ8:  1. git clone https://github.com/lquesada/lq_lib
         2. python bauen/bauen_lq.py <Ordner lq_lib> x86_64-w64-mingw32-g++-posix build/win
   JS8:  1. git clone https://github.com/js8call/js8call

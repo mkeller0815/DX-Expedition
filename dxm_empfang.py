@@ -20,6 +20,7 @@ import glob
 import math
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -85,6 +86,9 @@ def geraete():
     """Aufnahmegeräte als Liste von Namen (Reihenfolge = Gerätenummer)."""
     if os.environ.get("DXM_TESTAUDIO"):
         return ["Testquelle (WAV-Dateien)"]
+    if sys.platform == "darwin":
+        import dxm_audio_mac
+        return [n for n, _ in dxm_audio_mac.eingaenge()]
     if os.name != "nt":
         return []
     w = _winmm()
@@ -106,6 +110,9 @@ def ausgabe_geraete():
     """Wiedergabegeräte (für Senden, Schritt 2) als Liste von Namen."""
     if os.environ.get("DXM_TESTAUDIO"):
         return ["Testausgabe"]
+    if sys.platform == "darwin":
+        import dxm_audio_mac
+        return [n for n, _ in dxm_audio_mac.ausgaenge()]
     if os.name != "nt":
         return []
     w = _winmm()
@@ -118,7 +125,9 @@ def ausgabe_geraete():
 
 
 def com_ports():
-    """Serielle Schnittstellen (COMx) aus der Windows-Registry."""
+    """Serielle Schnittstellen (COMx) aus der Windows-Registry, unter macOS /dev/cu.* (z. B. IC-705 über USB)."""
+    if sys.platform == "darwin":
+        return sorted(p for p in glob.glob("/dev/cu.*") if "Bluetooth-Incoming" not in p and "debug-console" not in p)
     if os.name != "nt":
         return []
     try:
@@ -353,13 +362,17 @@ class Empfaenger:
                 self.quelle = TestQuelle(os.environ["DXM_TESTAUDIO"])
                 self.geraet_name = "Testquelle (WAV-Dateien)"
             else:
-                if os.name != "nt":
-                    raise OSError("Eigener Empfang geht nur unter Windows")
+                if os.name != "nt" and sys.platform != "darwin":
+                    raise OSError("Eigener Empfang geht nur unter Windows und macOS")
                 idx, liste = geraet_finden(self.einst["geraet"])
                 if idx is None:
                     raise OSError("Aufnahmegerät nicht gefunden: " + (self.einst["geraet"] or "–") +
                                   (" · vorhanden: " + ", ".join(liste) if liste else ""))
-                self.quelle = WinMMQuelle(idx)
+                if sys.platform == "darwin":
+                    import dxm_audio_mac
+                    self.quelle = dxm_audio_mac.MacQuelle(dxm_audio_mac.eingaenge()[idx][1])
+                else:
+                    self.quelle = WinMMQuelle(idx)
                 self.geraet_name = liste[idx]
             self.quelle.start()
         except Exception as ex:

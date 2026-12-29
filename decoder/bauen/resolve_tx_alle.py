@@ -1,5 +1,6 @@
 import re, os, subprocess, sys, glob
-SRC='/home/claude/wsjtx-src/lib'
+SRC=os.environ.get('WSJTX_LIB','/home/claude/wsjtx-src/lib')   # Ordner lib im WSJT-X-Quelltext
+Q=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','Quelltext')   # eigene Quelldateien
 FC=sys.argv[1] if len(sys.argv)>1 else 'gfortran'
 OUT=sys.argv[2] if len(sys.argv)>2 else 'build/linux'
 os.makedirs(OUT, exist_ok=True)
@@ -19,8 +20,8 @@ for d in dirs:
         for m in re.finditer(r'^\s*(?:(?:real|integer|logical|complex|character)\S*\s+)?(?:recursive\s+)?(subroutine|function)\s+(\w+)', t, re.M|re.I):
             defs.setdefault(m.group(2).lower(), f)
 mods=[SRC+'/crc.f90', SRC+'/fftw3mod.f90', SRC+'/packjt.f90', SRC+'/77bit/packjt77.f90', SRC+'/timer_module.f90', SRC+'/jt4.f90', SRC+'/prog_args.f90',
-      'src/dxm_tx.f90']
-files=list(mods)+[SRC+'/ft2/gfsk_pulse.f90','src/crc14.c']+[SRC+'/qra/q65/'+c for c in ('q65.c','qracodes.c','npfwht.c','pdmath.c','normrnd.c','qra15_65_64_irr_e23.c')]+[SRC+'/ftrsd/'+c for c in ('init_rs.c','encode_rs.c','decode_rs.c')]+[SRC+'/wsprd/nhash.c']
+      Q+'/dxm_tx.f90']
+files=list(mods)+[SRC+'/ft2/gfsk_pulse.f90',Q+'/crc14.c']+[SRC+'/qra/q65/'+c for c in ('q65.c','qracodes.c','npfwht.c','pdmath.c','normrnd.c','qra15_65_64_irr_e23.c')]+[SRC+'/ftrsd/'+c for c in ('init_rs.c','encode_rs.c','decode_rs.c')]+[SRC+'/wsprd/nhash.c']
 FFLAGS=['-O2','-fno-second-underscore','-ffree-line-length-none','-fno-range-check','-w',
         '-I'+SRC,'-I'+SRC+'/ft8','-I'+SRC+'/ft4','-I'+SRC+'/fst4','-I'+SRC+'/77bit','-I'+SRC+'/qra/q65','-J'+OUT]
 LIBS=sys.argv[3].split() if len(sys.argv)>3 else ['-lfftw3f']
@@ -41,7 +42,7 @@ for it in range(200):
         exe=os.path.join(OUT,'dxm_tx'+('.exe' if 'mingw' in FC else ''))
         r=subprocess.run([FC,'-o',exe]+objs+LIBS,capture_output=True,text=True)
         if r.returncode==0: print('LINK OK',exe,len(files),'files'); break
-        und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))
+        und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))|set(re.findall(r'"_(\w+?)_?", referenced from',r.stderr))
         add=[]
         for u in sorted(und):
             f=defs.get(u.lower()) or defs.get(u.lower().rstrip('_'))
@@ -54,7 +55,7 @@ for it in range(200):
     exe=os.path.join(OUT,'dxm_tx'+('.exe' if 'mingw' in FC else ''))
     r=subprocess.run([FC,'-o',exe]+objs+LIBS,capture_output=True,text=True)
     if r.returncode==0: print('LINK OK',exe,len(files),'files'); break
-    und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))
+    und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))|set(re.findall(r'"_(\w+?)_?", referenced from',r.stderr))
     add=[]
     for u in sorted(und):
         f=defs.get(u.lower()) or defs.get(u.lower().rstrip('_'))

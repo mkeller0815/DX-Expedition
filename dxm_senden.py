@@ -10,6 +10,7 @@
 import ctypes
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -234,6 +235,10 @@ class Sender(QObject):
         return self.thread is not None and self.thread.is_alive()
 
     def _ausgabe(self):
+        if sys.platform == "darwin" and not os.environ.get("DXM_TESTAUDIO"):
+            import dxm_audio_mac
+            idx, _ = ausgabe_finden(self.c.get("SoundOutName", ""))
+            return dxm_audio_mac.MacAusgabe(None if idx is None else dxm_audio_mac.ausgaenge()[idx][1], RATE)
         if os.name != "nt" or os.environ.get("DXM_TESTAUDIO"):
             return TestAusgabe()
         idx, _ = ausgabe_finden(self.c.get("SoundOutName", ""))
