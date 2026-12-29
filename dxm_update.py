@@ -42,6 +42,10 @@ REPO = "WSJT-X-DX-Expedition"
 API = "https://api.github.com/repos/%s/%s" % (KONTO, REPO)
 RAW = "https://raw.githubusercontent.com/%s/%s" % (KONTO, REPO)
 AGENT = {"User-Agent": "WSJT-X-DX-Expedition-Updater"}
+# Fertige App (PyInstaller: macOS-.app, Windows-Ordner mit .exe): Die Programmdateien sind eingepackt,
+# einzelne .py-Dateien zu ersetzen wirkt dort nicht (und würde die Signatur der Mac-App beschädigen).
+# Dann wird nur gemeldet, dass es eine neue Version gibt.
+APP = bool(getattr(sys, "frozen", False))
 
 
 def _holen(url, roh=False, zeit=15):
@@ -358,7 +362,8 @@ class Updater(QObject):
         self.bote.fertig.connect(self._ergebnis)
         self._von_hand = False
         self._laeuft = False
-        threading.Thread(target=reste_entfernen, daemon=True).start()
+        if not APP:
+            threading.Thread(target=reste_entfernen, daemon=True).start()
         if app.E.m.get("UpdateBeimStart", True):
             QTimer.singleShot(8000, lambda: self.pruefen(False))
 
@@ -389,4 +394,15 @@ class Updater(QObject):
                                         "Du hast die aktuelle Version (v%s)." % info.get("hier"))
             return
         log("Update verfügbar: v%s (hier v%s)" % (info["version"], info["hier"]))
+        if APP:
+            box = QMessageBox(self.app)
+            box.setWindowTitle("Update")
+            box.setIcon(QMessageBox.Information)
+            box.setTextFormat(Qt.RichText)
+            box.setText("Auf GitHub gibt es eine neue Version: <b>v%s</b> (hier v%s).<br><br>"
+                        "Diese App aktualisiert sich nicht selbst. Die neue Version gibt es auf "
+                        "<a href=\"https://github.com/%s/%s\">github.com/%s/%s</a>."
+                        % (_esc(info["version"]), _esc(info["hier"]), KONTO, REPO, KONTO, REPO))
+            box.exec_()
+            return
         UpdateFenster(self.app, info).exec_()

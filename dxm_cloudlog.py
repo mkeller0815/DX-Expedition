@@ -59,7 +59,7 @@ class Cloudlog(QObject):
         self.cfg["An"] = bool(an)
         self.cfg["URL"] = _basis(url)
         if key is not None:
-            dxm_qrz.schluessel_speichern(self.cfg, key.strip())
+            dxm_qrz.schluessel_speichern(self.cfg, key.strip(), konto="Cloudlog")
         self.cfg["Station"] = str(station or "").strip()
         self.E.speichern()
 

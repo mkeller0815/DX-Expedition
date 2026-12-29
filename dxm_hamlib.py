@@ -88,6 +88,8 @@ class HamlibUpdate(QObject):
             wo = "eigener Ordner „hamlib“"
         elif os.path.normcase(pfad) == os.path.normcase(dxm_cat.hamlib_mit() or "-"):
             wo = "mitgeliefert"
+        elif "/homebrew/" in pfad or pfad.startswith("/usr/local/"):
+            wo = "Homebrew"
         else:
             wo = "aus WS"
         self.dlg.in_use.setText("%s  (%s)" % (v, wo) if pfad else v)

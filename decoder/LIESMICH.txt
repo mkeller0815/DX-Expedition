@@ -38,9 +38,19 @@ Dateien
                     im WSJT-X-Quelltext lib/ zusammen und übersetzen mit gfortran bzw. MinGW)
 
 Bauen
-  1. WSJT-X 3.0.2 Quelltext holen (github.com/WSJTX/wsjtx)
-  2. In resolve.py den Pfad SRC auf dessen Ordner lib setzen
-  3. python resolve.py x86_64-w64-mingw32-gfortran build/win "-lfftw3f-3"
+  1. WSJT-X 3.0.2 Quelltext holen (github.com/WSJTX/wsjtx, git clone --branch v3.0.2)
+  2. Umgebungsvariable WSJTX_LIB auf dessen Ordner lib setzen
+  3. Im Ordner bauen: python resolve.py / resolve_tx.py / resolve_tx_alle.py <Compiler> <Zielordner> "<Bibliotheken>"
+
+  Windows (MSYS2, Umgebung UCRT64: pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-fftw,
+  C:\msys64\ucrt64\bin in den PATH):
+     set WSJTX_LIB=C:\...\wsjtx\lib
+     python resolve.py gfortran build\win "-static -lfftw3f"
+     -> exe-Dateien ohne Zusatz-DLLs (auch libfftw3f-3.dll ist dann nicht mehr nötig)
+  macOS (Homebrew: brew install gcc fftw):
+     WSJTX_LIB=/.../wsjtx/lib python3 resolve.py gfortran build/mac "-L/opt/homebrew/lib -lfftw3f"
+     -> dxm_ft8, dxm_ft8tx, dxm_tx (ohne .exe) in den Ordner decoder kopieren
+  Linux: python3 resolve.py gfortran build/linux "-lfftw3f"
 
 Lizenz
   WSJT-X und FFTW stehen unter der GNU General Public License (GPL v3 bzw. v2+).

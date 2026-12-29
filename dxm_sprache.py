@@ -3,6 +3,7 @@
 
 Benutzt die Windows-Sprachausgabe (System.Speech, in jedem Windows enthalten) über einen
 dauerhaft laufenden, unsichtbaren PowerShell-Prozess. Es wird nichts installiert.
+Unter macOS: der Befehl „say“ mit den Mac-Stimmen (z. B. Anna, Markus, Petra), Wiedergabe mit „afplay“.
 Mehrere Ansagen hintereinander werden der Reihe nach gesprochen; staut es sich, werden
 alte Ansagen verworfen, damit nichts minutenlang nachgeplappert wird."""
 import base64
@@ -10,6 +11,8 @@ import glob
 import os
 import queue
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 
@@ -67,6 +70,8 @@ def piper_ordner():
     """Ordner mit piper.exe: eigener Ordner „piper“, der vom Amateurfunk-Trainer, oder eingestellt."""
     hier = os.path.dirname(os.path.abspath(__file__))
     kand = list(PIPER_ORDNER) + [os.path.join(hier, "piper")]
+    if getattr(sys, "frozen", False):          # fertige App: Ordner „piper“ neben der .exe bzw. der .app
+        kand.append(os.path.join(os.path.dirname(sys.executable), "piper"))
     for desk in (os.path.join(os.path.expanduser("~"), "Desktop"),
                  os.path.join(os.path.expanduser("~"), "OneDrive", "Desktop"),
                  os.path.join(os.path.expanduser("~"), "OneDrive", "Schreibtisch")):
@@ -158,8 +163,37 @@ def wav_abspielen(pfad, lautstaerke=100):
             w.setparams(par)
             w.writeframes(daten.tobytes())
         pfad = neu
+    if sys.platform == "darwin":
+        subprocess.run(["afplay", pfad], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+        return
     import winsound
     winsound.PlaySound(pfad, winsound.SND_FILENAME)
+
+
+# ---------------------------------------------------------------- macOS: say
+def mac_stimmen():
+    """[(Name, Kultur)] aus „say -v ?“, z. B. ("Anna (Premium)", "de-DE")."""
+    import re
+    try:
+        aus = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return []
+    erg = []
+    for z in aus.splitlines():
+        m = re.match(r"^(.+?)\s+([a-z]{2,3}_[A-Z0-9]{2,3})\s+#", z)
+        if m:
+            erg.append((m.group(1).strip(), m.group(2).replace("_", "-")))
+    return erg
+
+
+def mac_vorgabe(stimmen):
+    """Beste deutsche Mac-Stimme: Premium vor Enhanced vor der einfachen; sonst irgendeine."""
+    de = [n for n, k in stimmen if k.startswith("de")]
+    for wunsch in ("(Premium)", "(Enhanced)", ""):
+        for n in de:
+            if wunsch in n and ("Deutsch" not in n):     # „Grandma (Deutsch …)“ & Co. sind Spaßstimmen
+                return n
+    return de[0] if de else (stimmen[0][0] if stimmen else "")
 
 
 def _b64aus(x):
@@ -207,10 +241,14 @@ class Sprecher:
         self._einst = {}
         self.piper = None               # Piper-Stimme statt Windows-Stimme (VOICE „piper:…“)
         self.laut = 100
+        self.mac = sys.platform == "darwin"
+        self._mac = {"VOICE": "", "RATE": 0, "VOL": 100}
         if os.name == "nt":
             threading.Thread(target=self._start, daemon=True).start()
+        elif self.mac:
+            threading.Thread(target=self._start_mac, daemon=True).start()
         else:
-            self.fehler = "Sprachausgabe gibt es nur unter Windows"
+            self.fehler = "Sprachausgabe gibt es nur unter Windows und macOS"
 
     # ---------- Prozess ----------
     def _start(self):
@@ -229,6 +267,37 @@ class Sprecher:
         threading.Thread(target=self._lesen, daemon=True).start()
         threading.Thread(target=self._schreiben, daemon=True).start()
 
+    def _start_mac(self):
+        self.stimmen = mac_stimmen()
+        if not self.stimmen:
+            self.fehler = "Sprachausgabe: „say“ liefert keine Stimmen"
+            self.log(self.fehler)
+        self.stimme = self._mac["VOICE"] = mac_vorgabe(self.stimmen)
+        self.log("Sprachausgabe bereit, Stimme: %s" % (self.stimme or "Systemstimme"))
+        self._fertig = threading.Event()
+        self.bereit.set()
+        threading.Thread(target=self._schreiben, daemon=True).start()
+
+    def _sagen_mac(self, text):
+        """Mit „say“ in eine Datei sprechen und mit „afplay“ in der eingestellten Lautstärke abspielen."""
+        wpm = int(round(180 * 1.1 ** max(-10, min(10, int(self._mac["RATE"])))))
+        datei = os.path.join(tempfile.gettempdir(), "dxm_say_%d.aiff" % os.getpid())
+        arg = ["say", "-r", str(wpm), "-o", datei, "-f", "-"]
+        if self._mac["VOICE"]:
+            arg[1:1] = ["-v", self._mac["VOICE"]]
+        try:
+            subprocess.run(arg, input=text.encode("utf-8"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            laut = max(0.0, min(1.0, int(self._mac["VOL"]) / 100.0))
+            subprocess.run(["afplay", "-v", "%.2f" % laut, datei], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=120)
+        except Exception as e:
+            self.log("Sprachausgabe: %s" % e)
+        finally:
+            try:
+                os.remove(datei)
+            except OSError:
+                pass
+
     def _lesen(self):
         for roh in self.proc.stdout:
             z = roh.decode("utf-8", "replace").strip().lstrip("﻿")
@@ -244,6 +313,13 @@ class Sprecher:
         self.bereit.set()
 
     def _senden(self, cmd, arg=""):
+        if self.mac:
+            if cmd in self._mac:
+                self._mac[cmd] = arg
+            elif cmd == "SAY":
+                self._sagen_mac(str(arg).replace("\n", " "))
+                self._fertig.set()
+            return True
         if not self.proc or self.proc.poll() is not None:
             return False
         try:
@@ -309,7 +385,7 @@ class Sprecher:
                 self.stimme = v
 
     def sagen(self, text):
-        if not text or os.name != "nt":
+        if not text or (os.name != "nt" and not self.mac):
             return
         while self.q.qsize() >= 3:            # Stau: Älteste verwerfen
             try:
