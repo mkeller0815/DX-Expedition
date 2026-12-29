@@ -29,6 +29,8 @@
 /decoder/dxm_ft8
 /decoder/dxm_ft8tx
 /decoder/dxm_tx
+/decoder/dxm_lq
+/decoder/dxm_js8
 .venv/
 .DS_Store
 

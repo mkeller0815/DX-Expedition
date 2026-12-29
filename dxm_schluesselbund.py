@@ -5,11 +5,13 @@ Gegenstück zu DPAPI unter Windows (dxm_qrz._dpapi, dxm_lotw._dpapi): In der Ein
 nur, DASS ein Eintrag im Schlüsselbund liegt, nicht das Kennwort selbst.
 Benutzt das Programm „security“ (in jedem macOS enthalten). Das Kennwort geht über die Standardeingabe
 an „security -i“, nicht als Befehlszeilen-Argument, damit es nicht in der Prozessliste auftaucht.
-In der App „Schlüsselbundverwaltung“ stehen die Einträge unter „WSJT-X DX Expedition“."""
+In der App „Schlüsselbundverwaltung“ stehen die Einträge unter „DX Expedition“ (Programmname aus dxm_ordner.py)."""
 import subprocess
 import sys
 
-DIENST = "WSJT-X DX Expedition"
+import dxm_ordner
+
+DIENST = dxm_ordner.NAME
 
 
 def verfuegbar():

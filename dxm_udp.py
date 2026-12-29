@@ -8,7 +8,8 @@ Gesendet:   Heartbeat (alle 15 s), Status (bei Änderungen), Decode (jede Dekodi
             QSO Logged und Logged ADIF (nach dem Loggen), Close (beim Beenden).
 Empfangen (nur mit „UDP-Anfragen annehmen“): Reply (Doppelklick auf eine Zeile in GridTracker/JTAlert),
             Halt Tx, Free Text, Location, Highlight Callsign, Clear, Replay.
-Das Programm meldet sich mit der Kennung „WSJT-X“, damit die bekannten Programme es ohne Umstellung erkennen.
+Das Programm meldet sich mit der Kennung „DX Expedition“ – „WSJT-X“ ist der Name des Original-Programms
+und wird nur für dieses benutzt. GridTracker, Log4OM, N1MM & Co. nehmen jede Kennung an.
 
 Zweiter UDP-Server („Sekundärer UDP-Server“, wie WSJT-X): jedes geloggte QSO zusätzlich als ADIF-Satz an eine
 eigene Adresse (Vorgabe 127.0.0.1, Port 2333) – so übernimmt z. B. das HRD-Logbuch die QSOs, während
@@ -16,13 +17,15 @@ GridTracker oder JTAlert weiter am UDP-Server (2237) hängen."""
 import datetime
 import struct
 
+from dxm_ordner import NAME
+
 from PyQt5.QtCore import QObject, QTimer, Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtNetwork import QHostAddress, QUdpSocket, QAbstractSocket
 
 MAGIC = 0xADBCCBDA
 SCHEMA = 2
-KENNUNG = "WSJT-X"
+KENNUNG = NAME
 HEARTBEAT, STATUS, DECODE, CLEAR, REPLY, QSO_LOGGED, CLOSE, REPLAY, HALT_TX, FREE_TEXT, WSPR_DECODE, LOCATION, \
     LOGGED_ADIF, HIGHLIGHT, SWITCH_CONFIG, CONFIGURE = range(16)
 
@@ -238,7 +241,7 @@ class UdpSchnittstelle(QObject):
                      + _qdatetime(ein) + _utf8(rec.get("OPERATOR", "")) + _utf8(rec.get("STATION_CALLSIGN", ""))
                      + _utf8(rec.get("MY_GRIDSQUARE", "")) + _utf8(x[0]) + _utf8(x[1]) + _utf8(""))
         felder = "".join("<%s:%d>%s" % (k.lower(), len(str(v)), v) for k, v in rec.items() if str(v) != "")
-        adif = "\n<adif_ver:5>3.1.0\n<programid:6>WSJT-X\n<EOH>\n" + felder + " <EOR>"
+        adif = "\n<adif_ver:5>3.1.0\n<programid:%d>%s\n<EOH>\n" % (len(NAME), NAME) + felder + " <EOR>"
         self._senden(kopf(LOGGED_ADIF) + _utf8(adif))
         self.adif_weitergeben(felder)
 

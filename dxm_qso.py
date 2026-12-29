@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, Q
 import dxm_cty
 from dxm_rufzeichen import ist_cb
 import dxm_kontest
+import dxm_ordner
 from widgets.displaytext import ZEIT
 
 PERIODE = 15.0
@@ -2514,7 +2515,7 @@ class SendeSteuerung:
             os.makedirs(os.path.dirname(pfad), exist_ok=True)
             with open(pfad, "a", encoding="utf-8", newline="\n") as f:
                 if neu:
-                    f.write("WSJT-X ADIF Export<eoh>\n")
+                    f.write("%s ADIF Export<eoh>\n" % dxm_ordner.NAME)
                 f.write(felder + "<eor>\n")
         except OSError as e:
             QMessageBox.warning(self, "Loggen", "Konnte nicht ins Log schreiben: %s" % e)

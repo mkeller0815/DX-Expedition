@@ -71,6 +71,7 @@ def mac_uhr_stellen(server, fertig=None):
     Läuft im Hintergrund, damit die Oberfläche nicht wartet; fertig(ok, text) danach (aus einem Thread!)."""
     import re
     import subprocess
+    from dxm_ordner import NAME
     if not re.fullmatch(r"[A-Za-z0-9.\-:]+", server or ""):       # Servername geht in einen Shell-Befehl
         if fertig:
             fertig(False, "ungültiger Zeitserver: %r" % server)
@@ -78,7 +79,7 @@ def mac_uhr_stellen(server, fertig=None):
 
     def lauf():
         skript = 'do shell script "/usr/bin/sntp -sS %s" with administrator privileges ' \
-                 'with prompt "WSJT-X DX Expedition möchte die Uhr vom Zeitserver %s stellen."' % (server, server)
+                 'with prompt "%s möchte die Uhr vom Zeitserver %s stellen."' % (server, NAME, server)
         try:
             r = subprocess.run(["osascript", "-e", skript], capture_output=True, text=True, timeout=120)
             ok, text = r.returncode == 0, (r.stdout or r.stderr).strip()
