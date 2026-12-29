@@ -22,6 +22,7 @@
 !/widgets/
 !/hamlib-win64/
 !/packaging/
+!/.github/
 # Bau-Ausgaben der Apps (packaging/build_mac.sh, packaging/build_windows.ps1)
 /packaging/build/
 /packaging/dist/

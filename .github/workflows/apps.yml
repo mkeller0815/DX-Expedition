@@ -1,0 +1,140 @@
+# Fertige Apps für macOS und Windows bauen (packaging/build_mac.sh, packaging/build_windows.ps1).
+#
+#   Push auf einen Zweig  → beide Apps bauen; zum Herunterladen unter „Actions“ → Lauf → „Artifacts“
+#   Tag „v<Version>…“     → zusätzlich ein Release mit .dmg und .zip anlegen (z. B. v1.3.181 oder v1.3.181-mac2)
+#                           Tags mit „-“ werden als Pre-Release (Test) veröffentlicht.
+#   Von Hand              → „Actions“ → „Apps bauen“ → „Run workflow“
+#
+# Die Version muss zum Tag passen: Tag v1.3.181-mac2 verlangt VERSION = "1.3.181" in version.py.
+name: Apps bauen
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge (Homebrew)
+        run: |
+          brew update --quiet
+          brew install --quiet gcc fftw hamlib python@3.12
+          gfortran --version | head -1
+
+      - name: App bauen
+        run: packaging/build_mac.sh
+
+      - name: Kurzprüfung der Decoder
+        run: |
+          D="packaging/dist/DX Expedition.app/Contents/Frameworks/decoder"
+          ls "$D"
+          "$D/dxm_lq" tx LQ8 "CQ DN9REH JO62" 1300 /tmp/lq.f32 | grep -q "^SENT CQ DN9REH JO62"
+          "$D/dxm_jtty" tx "CQ DE DN9REH K" | grep -q "^TONES"
+          echo "Decoder laufen"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: packaging/dist/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (64 Bit)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: App bauen
+        shell: powershell
+        env:
+          PY_PYTHON: "3.12"          # „py -3“ im Bauskript nimmt dann genau dieses Python
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: packaging/dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release anlegen
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version prüfen
+        id: v
+        run: |
+          VERSION="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)"
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            "v$VERSION"|"v$VERSION"-*) ;;
+            *) echo "::error::Tag $TAG passt nicht zu VERSION = \"$VERSION\" in version.py"; exit 1 ;;
+          esac
+          case "$TAG" in *-*) VOR="--prerelease"; ART="Test-Release";; *) VOR=""; ART="Release";; esac
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "vor=$VOR" >> "$GITHUB_OUTPUT"
+          echo "art=$ART" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dateien
+          merge-multiple: true
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          ART: ${{ steps.v.outputs.art }}
+        run: |
+          cd dateien
+          ls -l
+          {
+            echo "Fertig eingepackte Apps von **DX Expedition $VERSION** ($ART, automatisch gebaut aus \`${GITHUB_SHA::7}\`)."
+            echo
+            echo "**macOS** (Apple Silicon, ab macOS 15): \`DX-Expedition-$VERSION-macOS-arm64.dmg\`"
+            echo "- Öffnen und „DX Expedition“ in den Programme-Ordner ziehen."
+            echo "- Die App ist nicht notariell beglaubigt: beim ersten Start mit Rechtsklick → „Öffnen“, oder unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“."
+            echo "- Beim ersten Empfang fragt macOS nach dem Mikrofon. Das braucht das Programm für die Soundkarte des Funkgeräts."
+            echo "- Mit dabei: Decoder für FT8, LQ8, JS8 und JTTY sowie Hamlib. Für FT4, JT65, Q65, WSPR usw. WSJT-X für macOS in \`/Applications\` installieren; dessen \`jt9\`/\`wsprd\` werden benutzt."
+            echo
+            echo "**Windows** (64 Bit): \`DX-Expedition-$VERSION-Windows-x64.zip\`"
+            echo "- Entpacken und \`DX Expedition.exe\` starten. Python muss nicht installiert sein; Decoder und Hamlib sind dabei."
+            echo
+            echo "Einstellungen und Logbuch aus früheren Versionen (auch unter dem früheren Namen) werden übernommen."
+            echo "In den fertigen Apps meldet das Programm eine neue Version nur; dafür die neue App laden."
+            echo
+            echo "SHA-256:"
+            echo '```'
+            sha256sum *.dmg *.zip
+            echo '```'
+          } > notizen.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" *.dmg *.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" *.dmg *.zip ${{ steps.v.outputs.vor }} \
+              --verify-tag --title "DX Expedition $VERSION – Apps für macOS und Windows" --notes-file notizen.md
+          fi

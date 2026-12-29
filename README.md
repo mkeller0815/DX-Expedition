@@ -151,6 +151,11 @@ Schlüsselbund, Uhr stellen mit `sntp`. Die Einstellungen liegen in `~/.local/sh
 `packaging\build_windows.ps1` (braucht Python 3). Aus dem Quelltext starten geht auf dem Mac mit
 `pip install PyQt5 numpy sounddevice` und `python3 dxmonitor.py`.
 
+**Automatisch bei GitHub:** `.github/workflows/apps.yml` baut beide Apps bei jedem Push (zum Herunterladen
+unter *Actions* → Lauf → *Artifacts*). Ein Tag `v<Version>` (z. B. `v1.3.181`) legt zusätzlich ein Release mit
+.dmg und .zip an; ein Tag mit Zusatz (z. B. `v1.3.181-test1`) wird ein Pre-Release. Der Tag muss zu `version.py`
+passen.
+
 ## Wichtige Hinweise
 
 - **Funkbetrieb:** Verantwortlich für jede Aussendung ist der Inhaber des Rufzeichens.
