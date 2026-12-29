@@ -35,7 +35,7 @@ binaries = []
 if MAC:
     # Decoder für macOS (build_mac.sh baut ihn statisch nach packaging/build/decoder)
     dec = os.environ.get("DXM_DECODER_DIR") or os.path.join(SPECPATH, "build", "decoder")
-    for name in ("dxm_ft8", "dxm_ft8tx", "dxm_tx", "dxm_lq", "dxm_js8"):
+    for name in ("dxm_ft8", "dxm_ft8tx", "dxm_tx", "dxm_lq", "dxm_js8", "dxm_jtty"):
         binaries.append((os.path.join(dec, name), "decoder"))
     # Hamlib aus Homebrew; PyInstaller holt die Abhängigkeiten (libusb) mit und biegt die Pfade um
     binaries.append((os.environ.get("DXM_HAMLIB_DYLIB", "/opt/homebrew/lib/libhamlib.4.dylib"), "."))

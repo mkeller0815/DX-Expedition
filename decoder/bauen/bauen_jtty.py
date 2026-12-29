@@ -5,6 +5,7 @@
 2. Linux:    python bauen_jtty.py <wsjtx>/lib gfortran build/linux
    Windows:  python bauen_jtty.py <wsjtx>/lib x86_64-w64-mingw32-gfortran build/win "<Ordner>/libfftw3f-3.dll.a -static -s"
    Die Windows-Fassung braucht libfftw3f-3.dll neben sich (liegt schon im Ordner decoder).
+   macOS:    python3 bauen_jtty.py <wsjtx>/lib gfortran build/mac "-static-libgfortran -static-libquadmath -static-libgcc /opt/homebrew/lib/libfftw3f.a"
 Der Quelltext von WSJT-X wird unverändert übersetzt; dazu kommen nur dxm_jtty.f90 und dxm_lesen.c.
 """
 import glob
@@ -83,7 +84,9 @@ for _ in range(20):
     if r.returncode == 0:
         print("gebaut:", exe, os.path.getsize(exe), "Bytes aus", len(reihe) + 1, "Dateien")
         break
-    neu = [n for n in {teile.get(u.lower()) for u in re.findall(r"undefined reference to `(\w+?)_?'", r.stderr)} if n and n not in reihe]
+    fehlt = re.findall(r"undefined reference to `(\w+?)_?'", r.stderr) + \
+        re.findall(r'"_(\w+?)_?", referenced from', r.stderr)                   # GNU ld bzw. macOS-Linker
+    neu = [n for n in {teile.get(u.lower()) for u in fehlt} if n and n not in reihe]
     if not neu:
         sys.exit(r.stderr[-3000:])
     for f in sorted(neu):

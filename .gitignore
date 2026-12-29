@@ -31,6 +31,7 @@
 /decoder/dxm_tx
 /decoder/dxm_lq
 /decoder/dxm_js8
+/decoder/dxm_jtty
 .venv/
 .DS_Store
 

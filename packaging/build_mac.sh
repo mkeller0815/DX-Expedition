@@ -42,7 +42,12 @@ JS8_SRC="${JS8_SRC:-$BAU/js8call}"; [ -n "${JS8_FERTIG:-}" ] || holen "$JS8_SRC"
 (cd "$WURZEL/decoder/bauen" && "$PY" bauen_lq.py "$LQ_LIB" clang++ "$BAU/obj/lq" | grep -E "gebaut|error" || true)
 (cd "$WURZEL/decoder/bauen" && "$PY" bauen_js8.py "$JS8_SRC/lib" gfortran "$BAU/obj/js8" \
    "-static-libgfortran -static-libquadmath -static-libgcc $BREW/lib/libfftw3f.a" | grep -E "gebaut|FEHL|error" || true)
-cp "$BAU/obj/lq/dxm_lq" "$BAU/obj/js8/dxm_js8" "$BAU/decoder/"
+# JTTY aus dem Quelltext von WSJT-X v3.3.0-beta14 (anderer Stand als für FT8)
+WSJTX_JTTY="${WSJTX_JTTY:-$BAU/wsjtx-beta14}"
+[ -d "$WSJTX_JTTY" ] || git clone -q --depth 1 -b v3.3.0-beta14 https://github.com/WSJTX/wsjtx.git "$WSJTX_JTTY"
+(cd "$WURZEL/decoder/bauen" && "$PY" bauen_jtty.py "$WSJTX_JTTY/lib" gfortran "$BAU/obj/jtty" \
+   "-static-libgfortran -static-libquadmath -static-libgcc $BREW/lib/libfftw3f.a" | grep -E "gebaut|fehlgeschlagen" || true)
+cp "$BAU/obj/lq/dxm_lq" "$BAU/obj/js8/dxm_js8" "$BAU/obj/jtty/dxm_jtty" "$BAU/decoder/"
 for f in "$BAU"/decoder/*; do          # erlaubt sind nur Systembibliotheken (libSystem, libc++)
   if otool -L "$f" | tail -n +2 | grep -qv /usr/lib/; then echo "FEHLER: $f hängt an fremden Bibliotheken"; exit 1; fi
 done
