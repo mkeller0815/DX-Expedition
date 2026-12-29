@@ -9,7 +9,8 @@ Gesendet:   Heartbeat (alle 15 s), Status (bei Änderungen), Decode (jede Dekodi
 Empfangen (nur mit „UDP-Anfragen annehmen“): Reply (Doppelklick auf eine Zeile in GridTracker/JTAlert),
             Halt Tx, Free Text, Location, Highlight Callsign, Clear, Replay.
 Das Programm meldet sich mit der Kennung „DX Expedition“ – „WSJT-X“ ist der Name des Original-Programms
-und wird nur für dieses benutzt. GridTracker, Log4OM, N1MM & Co. nehmen jede Kennung an.
+und wird nur für dieses benutzt. Die Kennung ist im Protokoll ein freier Text (JTDX und MSHV senden ihren eigenen
+Namen); Programme am UDP-Server zeigen sie als Name der Quelle.
 
 Zweiter UDP-Server („Sekundärer UDP-Server“, wie WSJT-X): jedes geloggte QSO zusätzlich als ADIF-Satz an eine
 eigene Adresse (Vorgabe 127.0.0.1, Port 2333) – so übernimmt z. B. das HRD-Logbuch die QSOs, während
