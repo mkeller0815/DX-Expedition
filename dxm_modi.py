@@ -11,6 +11,7 @@ import glob
 import os
 import re
 import shutil
+import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 
@@ -183,7 +184,11 @@ def _ws_bin_ordner():
     for basis in (r"C:\WS", r"C:\WSJT", r"C:\Program Files\WSJT-X", r"C:\Program Files (x86)\WSJT-X"):
         kand += sorted(glob.glob(os.path.join(basis, "*", "bin")), reverse=True)
         kand.append(os.path.join(basis, "bin"))
-    return [k for k in kand if os.path.isdir(k)]
+    if sys.platform == "darwin":            # macOS: jt9/wsprd liegen im Programmpaket (wsjtx.app/Contents/MacOS)
+        for basis in ("/Applications", os.path.expanduser("~/Applications")):
+            for muster in ("wsjtx*.app", "WSJT-X*.app", "WSJTX*.app", "WS*.app"):
+                kand += sorted(glob.glob(os.path.join(basis, muster, "Contents", "MacOS")), reverse=True)
+    return list(dict.fromkeys(k for k in kand if os.path.isdir(k)))
 
 
 def programm(name):

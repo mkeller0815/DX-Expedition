@@ -1,5 +1,6 @@
 import re, os, subprocess, sys, glob
-SRC='/home/claude/wsjtx-src/lib'
+SRC=os.environ.get('WSJTX_LIB','/home/claude/wsjtx-src/lib')   # Ordner lib im WSJT-X-Quelltext
+Q=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','Quelltext')   # eigene Quelldateien
 FC=sys.argv[1] if len(sys.argv)>1 else 'gfortran'
 OUT=sys.argv[2] if len(sys.argv)>2 else 'build/linux'
 os.makedirs(OUT, exist_ok=True)
@@ -12,8 +13,8 @@ for d in [SRC+'/ft8', SRC, SRC+'/77bit']:
         for m in re.finditer(r'^\s*(?:(?:real|integer|logical|complex|character)\S*\s+)?(?:recursive\s+)?(subroutine|function)\s+(\w+)', t, re.M|re.I):
             defs.setdefault(m.group(2).lower(), f)
 mods=[SRC+'/crc.f90', SRC+'/fftw3mod.f90', SRC+'/packjt.f90', SRC+'/77bit/packjt77.f90', SRC+'/timer_module.f90',
-      'src/dxm_ft8tx.f90']
-files=list(mods)+[SRC+'/ft2/gfsk_pulse.f90','src/crc14.c']
+      Q+'/dxm_ft8tx.f90']
+files=list(mods)+[SRC+'/ft2/gfsk_pulse.f90',Q+'/crc14.c']
 skip={SRC+'/ft8/ft8b.f90', SRC+'/ft8_decode.f90'}
 FFLAGS=['-O2','-fbounds-check' if '--debug' in sys.argv else '-O2','-fno-second-underscore','-ffree-line-length-none','-fno-range-check','-w',
         '-I'+SRC,'-I'+SRC+'/ft8','-I'+SRC+'/77bit','-J'+OUT]
@@ -30,7 +31,7 @@ for it in range(40):
     exe=os.path.join(OUT,'dxm_ft8tx'+('.exe' if 'mingw' in FC else ''))
     r=subprocess.run([FC,'-o',exe]+objs+LIBS,capture_output=True,text=True)
     if r.returncode==0: print('LINK OK',exe,len(files),'files'); break
-    und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))
+    und=set(re.findall(r"undefined reference to `(\w+?)_?'",r.stderr))|set(re.findall(r'"_(\w+?)_?", referenced from',r.stderr))
     add=[]
     for u in sorted(und):
         f=defs.get(u.lower()) or defs.get(u.lower().rstrip('_'))

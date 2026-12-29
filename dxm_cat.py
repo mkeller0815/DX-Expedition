@@ -26,6 +26,7 @@ import glob
 import json
 import os
 import queue
+import sys
 import threading
 import time
 
@@ -122,6 +123,9 @@ def hamlib_ws():
         kand += sorted(glob.glob(os.path.join(basis, "*", "bin", "libhamlib-4.dll")), reverse=True)
         kand.append(os.path.join(basis, "bin", "libhamlib-4.dll"))
     kand += ["/usr/lib/x86_64-linux-gnu/libhamlib.so.4", "/usr/local/lib/libhamlib.so.4"]
+    if getattr(sys, "frozen", False):          # macOS-App: mitgelieferte Hamlib im Programmpaket
+        kand.append(os.path.join(HIER, "libhamlib.4.dylib"))
+    kand += ["/opt/homebrew/lib/libhamlib.4.dylib", "/usr/local/lib/libhamlib.4.dylib"]   # macOS (Homebrew)
     for k in kand:
         if k and os.path.isfile(k):
             return k
@@ -449,6 +453,8 @@ class Cat(QObject):
         if not pfad:
             if os.name == "nt" and ctypes.sizeof(ctypes.c_void_p) != 8:
                 self._status(False, "Hamlib nicht gefunden (die mitgelieferte braucht 64-Bit-Python)")
+            elif sys.platform == "darwin":
+                self._status(False, "Hamlib nicht gefunden (Terminal: brew install hamlib)")
             else:
                 self._status(False, "Hamlib nicht gefunden (Ordner hamlib-win64 fehlt)")
             return False

@@ -52,21 +52,33 @@ def _dpapi(daten, schuetzen):
         ctypes.windll.kernel32.LocalFree(aus.pbData)
 
 
-def schluessel_speichern(cfg, key):
+def schluessel_speichern(cfg, key, konto="QRZ"):
+    """konto: Name des Eintrags im macOS-Schlüsselbund (QRZ, Cloudlog …), unter Windows ohne Bedeutung."""
+    import dxm_schluesselbund
+    alt = cfg.pop("KeySchluesselbund", None)
     cfg.pop("Key", None)
     cfg.pop("KeyGeschuetzt", None)
     if not key:
+        if alt:
+            dxm_schluesselbund.loeschen(alt)
         return
+    if dxm_schluesselbund.verfuegbar():          # macOS: im Schlüsselbund, in der Datei nur der Verweis
+        if dxm_schluesselbund.speichern(konto, key):
+            cfg["KeySchluesselbund"] = konto
+            return
     if os.name == "nt":
         try:
             cfg["KeyGeschuetzt"] = base64.b64encode(_dpapi(key.encode("utf-8"), True)).decode("ascii")
             return
         except Exception:
             pass
-    cfg["Key"] = key          # nur falls Windows-Schutz nicht verfügbar
+    cfg["Key"] = key          # nur falls Windows-Schutz bzw. Schlüsselbund nicht verfügbar
 
 
 def schluessel_lesen(cfg):
+    if cfg.get("KeySchluesselbund"):
+        import dxm_schluesselbund
+        return dxm_schluesselbund.lesen(cfg["KeySchluesselbund"])
     if cfg.get("KeyGeschuetzt") and os.name == "nt":
         try:
             return _dpapi(base64.b64decode(cfg["KeyGeschuetzt"]), False).decode("utf-8")
@@ -139,7 +151,7 @@ class QrzLogbuch(QObject):
     def schluessel(self):
         if not hasattr(self, "_key"):
             self._key = schluessel_lesen(self.cfg).strip()
-            if self.cfg.get("KeyGeschuetzt") and not self._key:
+            if (self.cfg.get("KeyGeschuetzt") or self.cfg.get("KeySchluesselbund")) and not self._key:
                 self.log("QRZ.com: gespeicherter API-Schlüssel konnte nicht entschlüsselt werden, bitte neu eintragen.")
         return self._key
 

@@ -8,7 +8,8 @@ Drei Wege:
    Das geht auch automatisch in festen Abständen.
 3. Ohne Internet (DX-Expedition!): aus den empfangenen Signalen. Liegen die starken Stationen
    im Mittel deutlich neben DT 0, geht die eigene Uhr falsch – das Programm gleicht schrittweise aus.
-Zusätzlich kann die Windows-Uhr selbst gestellt werden (Windows fragt dann nach dem Administratorrecht)."""
+Zusätzlich kann die Windows-Uhr selbst gestellt werden (Windows fragt dann nach dem Administratorrecht),
+unter macOS die Mac-Uhr mit „sntp“ vom eingestellten Zeitserver (macOS fragt nach dem Administrator-Kennwort)."""
 import socket
 import struct
 import threading
@@ -63,6 +64,31 @@ def windows_uhr_stellen(sekunden):
     befehl = "-NoProfile -WindowStyle Hidden -Command Set-Date -Adjust ([TimeSpan]::FromMilliseconds(%d))" % int(round(sekunden * 1000))
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", "powershell.exe", befehl, None, 0)
     return r > 32                                        # > 32 = gestartet; abgelehnt/abgebrochen sonst
+
+
+def mac_uhr_stellen(server, fertig=None):
+    """Mac-Uhr vom Zeitserver stellen: sntp mit Administratorrecht (macOS zeigt dafür seinen Kennwort-Dialog).
+    Läuft im Hintergrund, damit die Oberfläche nicht wartet; fertig(ok, text) danach (aus einem Thread!)."""
+    import re
+    import subprocess
+    if not re.fullmatch(r"[A-Za-z0-9.\-:]+", server or ""):       # Servername geht in einen Shell-Befehl
+        if fertig:
+            fertig(False, "ungültiger Zeitserver: %r" % server)
+        return False
+
+    def lauf():
+        skript = 'do shell script "/usr/bin/sntp -sS %s" with administrator privileges ' \
+                 'with prompt "WSJT-X DX Expedition möchte die Uhr vom Zeitserver %s stellen."' % (server, server)
+        try:
+            r = subprocess.run(["osascript", "-e", skript], capture_output=True, text=True, timeout=120)
+            ok, text = r.returncode == 0, (r.stdout or r.stderr).strip()
+        except Exception as e:
+            ok, text = False, str(e)
+        if fertig:
+            fertig(ok, text)
+
+    threading.Thread(target=lauf, daemon=True).start()
+    return True
 
 
 def zahl(x):

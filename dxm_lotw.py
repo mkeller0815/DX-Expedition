@@ -55,6 +55,9 @@ def kennwort_verpacken(klartext):
     if not klartext:
         return ""
     b = klartext.encode("utf-8")
+    import dxm_schluesselbund
+    if dxm_schluesselbund.verfuegbar() and dxm_schluesselbund.speichern("LoTW", klartext):
+        return "keychain:LoTW"                 # macOS: Kennwort im Schlüsselbund
     if os.name == "nt":
         try:
             return "dpapi:" + base64.b64encode(_dpapi(b, True)).decode("ascii")
@@ -65,6 +68,9 @@ def kennwort_verpacken(klartext):
 
 def kennwort_auspacken(wert):
     try:
+        if wert.startswith("keychain:"):
+            import dxm_schluesselbund
+            return dxm_schluesselbund.lesen(wert[9:])
         if wert.startswith("dpapi:"):
             return _dpapi(base64.b64decode(wert[6:]), False).decode("utf-8")
         if wert.startswith("b64:"):

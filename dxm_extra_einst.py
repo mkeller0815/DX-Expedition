@@ -4,10 +4,11 @@
 Gespeichert wird nur in den eigenen Einstellungen – WS.ini bleibt unberührt."""
 import os
 import dxm_ordner
+import sys
 import threading
 import time
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 
 from PyQt5.QtWidgets import (QCheckBox, QSlider, QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
                              QFileDialog, QAbstractItemView, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -28,6 +29,17 @@ def ton_abspielen(datei, danach=None):
     """MP3/WAV über Windows (MCI) abspielen, ohne die Oberfläche aufzuhalten.
     danach: wird nach dem Ton aufgerufen (z. B. die Sprachausgabe), damit sich nichts überlagert."""
     pfad = datei if os.path.isabs(datei) else os.path.join(HIER, "sounds", datei)
+    if sys.platform == "darwin" and os.path.isfile(pfad):
+        def lauf_mac():                       # macOS: afplay kann MP3 und WAV
+            import subprocess
+            try:
+                subprocess.run(["afplay", pfad], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+            except Exception:
+                pass
+            if danach:
+                danach()
+        threading.Thread(target=lauf_mac, daemon=True).start()
+        return
     if os.name != "nt" or not os.path.isfile(pfad):
         if danach:
             danach()
@@ -128,8 +140,11 @@ def liste(text):
 
 
 class Reiter(QScrollArea):
+    mac_uhr_fertig = pyqtSignal(bool, str)      # aus dem Hintergrund-Thread von dxm_zeit.mac_uhr_stellen
+
     def __init__(self, app):
         super().__init__()
+        self.mac_uhr_fertig.connect(self._mac_uhr_fertig)
         self.app = app
         m = app.E.m
         self.setWidgetResizable(True)
@@ -275,11 +290,12 @@ class Reiter(QScrollArea):
         self.spr_stimme = QComboBox()
         sp = getattr(app, "sprecher", None)
         import dxm_sprache
-        self.spr_stimme.addItem("Automatisch (Piper Thorsten, sonst deutsche Windows-Stimme)", "")
+        system = "macOS" if sys.platform == "darwin" else "Windows"
+        self.spr_stimme.addItem("Automatisch (Piper Thorsten, sonst deutsche %s-Stimme)" % system, "")
         for name, pfad in dxm_sprache.piper_stimmen():
             self.spr_stimme.addItem(name, "piper:" + pfad)
         for name, kultur in (sp.stimmen if sp else []):
-            self.spr_stimme.addItem("Windows: %s (%s)" % (name, kultur), name)
+            self.spr_stimme.addItem("%s: %s (%s)" % (system, name, kultur), name)
         self.spr_stimme.setCurrentIndex(max(0, self.spr_stimme.findData(m.get("SprStimme", ""))))
         zst = QHBoxLayout()
         zst.addWidget(self.spr_stimme, 1)
@@ -352,10 +368,15 @@ class Reiter(QScrollArea):
         pr.clicked.connect(self._zeit_pruefen)
         aus = QPushButton("Im Programm ausgleichen")
         aus.setToolTip("Empfang, Senden und Uhr im Programm rechnen mit der richtigen Zeit.\n"
-                       "Die Windows-Uhr bleibt unverändert, keine Administratorrechte nötig.")
+                       "Die %s-Uhr bleibt unverändert, keine Administratorrechte nötig." % ("Mac" if sys.platform == "darwin" else "Windows"))
         aus.clicked.connect(lambda: (self.app.zeit.im_programm_ausgleichen(), self.zeit_neu()))
-        win = QPushButton("Windows-Uhr stellen …")
-        win.setToolTip("Stellt die Uhr von Windows selbst. Windows fragt dabei nach dem Administratorrecht.")
+        if sys.platform == "darwin":
+            win = QPushButton("Mac-Uhr stellen …")
+            win.setToolTip("Stellt die Uhr des Macs vom Zeitserver (sntp). macOS fragt dabei nach dem Administrator-Kennwort.\n"
+                           "Meist unnötig: macOS stellt die Uhr selbst (Systemeinstellungen → Allgemein → Datum & Uhrzeit).")
+        else:
+            win = QPushButton("Windows-Uhr stellen …")
+            win.setToolTip("Stellt die Uhr von Windows selbst. Windows fragt dabei nach dem Administratorrecht.")
         win.clicked.connect(self._windows_stellen)
         nul = QPushButton("Korrektur zurücksetzen")
         nul.clicked.connect(lambda: (self.app.zeit.zuruecksetzen(), self.zeit_neu()))
@@ -616,8 +637,17 @@ class Reiter(QScrollArea):
         import dxm_zeit
         from PyQt5.QtWidgets import QMessageBox
         z = self.app.zeit
+        if sys.platform == "darwin":
+            server = self.app.E.m.get("ZeitServer") or dxm_zeit.SERVER[0]
+            if QMessageBox.question(self, "Mac-Uhr stellen",
+                                    "Die Mac-Uhr vom Zeitserver %s stellen?\n\nmacOS fragt gleich nach dem Administrator-Kennwort."
+                                    % server) != QMessageBox.Yes:
+                return
+            if dxm_zeit.mac_uhr_stellen(server, self.mac_uhr_fertig.emit):   # Signal: zurück in die Oberfläche
+                self.zeit_text.setText("Mac-Uhr wird gestellt … (Kennwort-Dialog von macOS)")
+            return
         if os.name != "nt":
-            QMessageBox.information(self, "Uhrzeit", "Das geht nur unter Windows.")
+            QMessageBox.information(self, "Uhrzeit", "Das geht nur unter Windows und macOS.")
             return
         if z.letzte_abw is None or time.time() - z.letzte_zeit > 600:
             QMessageBox.information(self, "Uhrzeit", "Bitte zuerst „Jetzt prüfen“ drücken.")
@@ -633,6 +663,17 @@ class Reiter(QScrollArea):
             self.zeit_text.setText("Windows-Uhr wird gestellt … in ein paar Sekunden wird neu geprüft.")
         else:
             QMessageBox.warning(self, "Uhrzeit", "Die Windows-Uhr wurde nicht gestellt (abgelehnt oder nicht möglich).")
+
+    def _mac_uhr_fertig(self, ok, text):
+        from PyQt5.QtWidgets import QMessageBox
+        if ok:
+            self.app.zeit.zuruecksetzen()              # Mac-Uhr stimmt jetzt – keine doppelte Korrektur
+            QTimer.singleShot(2000, self.app.zeit.pruefen)
+            self.zeit_text.setText("Mac-Uhr gestellt (%s) – wird neu geprüft." % (text.splitlines()[-1] if text else "ok"))
+        else:
+            self.zeit_text.setText("Mac-Uhr nicht gestellt.")
+            if "-128" not in text:                     # -128 = im Kennwort-Dialog abgebrochen
+                QMessageBox.warning(self, "Uhrzeit", "Die Mac-Uhr wurde nicht gestellt:\n%s" % text)
 
     def _dxe_datei_waehlen(self):
         pfad, _ = QFileDialog.getOpenFileName(self, "Ton für DX-Expedition", os.path.join(HIER, "sounds"),
@@ -650,7 +691,7 @@ class Reiter(QScrollArea):
         d = QFileDialog.getExistingDirectory(self, "Ordner mit piper.exe wählen", dxm_sprache.piper_ordner() or "")
         if not d:
             return
-        if not os.path.isfile(os.path.join(d, "piper.exe")):
+        if not os.path.isfile(os.path.join(d, "piper.exe" if os.name == "nt" else "piper")):
             QMessageBox.warning(self, "Piper", "In diesem Ordner ist keine piper.exe.")
             return
         self.app.E.m["PiperOrdner"] = d
