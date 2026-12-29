@@ -271,9 +271,12 @@ def neu_starten(fenster):
     Programm sicher beendet (Soundkarte, CAT-Schnittstelle und Einstellungsdatei frei)."""
     import subprocess
     from PyQt5.QtWidgets import QApplication
-    arg = [sys.executable] + [os.path.abspath(sys.argv[0])] + sys.argv[1:]
-    helfer = [sys.executable, "-c",
-              "import time, subprocess, sys; time.sleep(2); subprocess.Popen(sys.argv[1:])"] + arg
+    if APP:     # fertige App: sys.executable ist die App selbst; sie wartet auf Wunsch selbst die 2 Sekunden
+        helfer = [sys.executable] + [a for a in sys.argv[1:] if not a.startswith("--warten=")] + ["--warten=2"]
+    else:
+        arg = [sys.executable] + [os.path.abspath(sys.argv[0])] + sys.argv[1:]
+        helfer = [sys.executable, "-c",
+                  "import time, subprocess, sys; time.sleep(2); subprocess.Popen(sys.argv[1:])"] + arg
     flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0     # DETACHED_PROCESS | NEW_PROCESS_GROUP
     fenster.close()
     QApplication.processEvents()

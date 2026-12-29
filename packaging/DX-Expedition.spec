@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller-Bauplan für WSJT-X DX Expedition – eine Datei für macOS und Windows.
+# PyInstaller-Bauplan für DX Expedition – eine Datei für macOS und Windows.
 # Aufruf über packaging/build_mac.sh bzw. packaging/build_windows.ps1 (nicht direkt).
 #
-# macOS:   „WSJT-X DX Expedition.app“ (Apple Silicon, ab macOS 15) mit Python, PyQt5, numpy,
+# macOS:   „DX Expedition.app“ (Apple Silicon, ab macOS 15) mit Python, PyQt5, numpy,
 #          sounddevice (PortAudio), Hamlib (aus Homebrew) und dem selbst gebauten Decoder.
-# Windows: Ordner „WSJT-X DX Expedition“ mit „WSJT-X DX Expedition.exe“, Decoder (.exe) und Hamlib.
+# Windows: Ordner „DX Expedition“ mit „DX Expedition.exe“, Decoder (.exe) und Hamlib.
 # WSJT-X selbst wird nicht eingepackt: jt9/wsprd für die Modi außer FT8 kommen weiter aus der
 # installierten WSJT-X- bzw. WS-Version.
 import glob
@@ -13,7 +13,7 @@ import sys
 
 WURZEL = os.path.abspath(os.path.join(SPECPATH, ".."))
 MAC = sys.platform == "darwin"
-NAME = "WSJT-X DX Expedition"
+NAME = "DX Expedition"
 
 ns = {}
 exec(open(os.path.join(WURZEL, "version.py"), encoding="utf-8").read(), ns)
@@ -35,13 +35,17 @@ binaries = []
 if MAC:
     # Decoder für macOS (build_mac.sh baut ihn statisch nach packaging/build/decoder)
     dec = os.environ.get("DXM_DECODER_DIR") or os.path.join(SPECPATH, "build", "decoder")
-    for name in ("dxm_ft8", "dxm_ft8tx", "dxm_tx"):
+    for name in ("dxm_ft8", "dxm_ft8tx", "dxm_tx", "dxm_lq", "dxm_js8"):
         binaries.append((os.path.join(dec, name), "decoder"))
     # Hamlib aus Homebrew; PyInstaller holt die Abhängigkeiten (libusb) mit und biegt die Pfade um
     binaries.append((os.environ.get("DXM_HAMLIB_DYLIB", "/opt/homebrew/lib/libhamlib.4.dylib"), "."))
 else:
     for f in glob.glob(w("decoder", "*.exe")) + glob.glob(w("decoder", "*.dll")):
         binaries.append((f, "decoder"))
+# für beide: Wörterbuch für JS8-Text, Lizenz der LQ8-Bibliothek, Beschreibung der Decoder
+for f in ("js8_woerter.dat", "Lizenz-lq_lib.txt", "LIESMICH.txt"):
+    if os.path.isfile(w("decoder", f)):
+        datas.append((w("decoder", f), "decoder"))
     # Hamlib für Windows als ganzer Ordner (wird per Pfad geladen, nicht über den Import)
     datas.append((w("hamlib-win64"), "hamlib-win64"))
 
@@ -50,7 +54,7 @@ hiddenimports = ["widgets"] + ["widgets." + os.path.basename(f)[:-3] for f in so
                                if not f.endswith("__init__.py")] + ["PyQt5.uic", "PyQt5.QtPrintSupport", "sounddevice"]
 
 a = Analysis(
-    [w("WSJT-X DX Expedition.pyw")],
+    [w("DX Expedition.pyw")],
     pathex=[WURZEL],
     binaries=binaries,
     datas=datas,
@@ -80,7 +84,7 @@ if MAC:
         coll,
         name=NAME + ".app",
         icon=os.environ.get("DXM_ICON"),
-        bundle_identifier="org.amateurfunk-gruppe.wsjtx-dx-expedition",
+        bundle_identifier="org.amateurfunk-gruppe.dx-expedition",
         version=VERSION,
         info_plist={
             "CFBundleDisplayName": NAME,
@@ -90,7 +94,7 @@ if MAC:
             "NSHighResolutionCapable": True,
             # ohne diesen Text verweigert macOS der App das Mikrofon – und damit die Soundkarte (Empfang)
             "NSMicrophoneUsageDescription":
-                "WSJT-X DX Expedition empfängt FT8 & Co. über die Soundkarte des Funkgeräts (z. B. USB Audio CODEC).",
+                "DX Expedition empfängt FT8 & Co. über die Soundkarte des Funkgeräts (z. B. USB Audio CODEC).",
             "NSAppleEventsUsageDescription":
                 "Zum Stellen der Mac-Uhr fragt macOS nach dem Administrator-Kennwort.",
         },

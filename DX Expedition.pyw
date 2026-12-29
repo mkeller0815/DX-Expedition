@@ -81,6 +81,14 @@ def abwarten(datei, p):
 
 
 if __name__ == "__main__":
+    if getattr(sys, "frozen", False):
+        # Fertige App (macOS-.app, Windows-Ordner mit .exe): sys.executable ist hier die App selbst, kein Python.
+        # Die Beobachtung über einen zweiten Prozess und die Startprüfung (python -c …, pip) gelten nur für die
+        # Installation aus dem Quelltext – sonst startete die App sich immer wieder selbst. Also gleich das Programm.
+        for a in [a for a in sys.argv if a.startswith("--warten=")]:     # Neustart (dxm_update.neu_starten)
+            sys.argv.remove(a)
+            time.sleep(float(a.split("=", 1)[1] or 0))
+        sys.exit(programm())
     if "--direkt" in sys.argv:
         sys.exit(programm())
     while True:

@@ -123,9 +123,9 @@ Ein Update ist also einfach: neue Dateien über die alten kopieren.
 
 Unter **Releases** gibt es das Programm auch fertig eingepackt – Python muss dafür nicht installiert sein:
 
-- **Windows:** `WSJT-X-DX-Expedition-<Version>-Windows-x64.zip` entpacken und
-  `WSJT-X DX Expedition.exe` starten. Hamlib und Decoder sind dabei.
-- **macOS** (Apple Silicon, ab macOS 15): `WSJT-X-DX-Expedition-<Version>-macOS-arm64.dmg` öffnen und
+- **Windows:** `DX-Expedition-<Version>-Windows-x64.zip` entpacken und
+  `DX Expedition.exe` starten. Hamlib und Decoder sind dabei.
+- **macOS** (Apple Silicon, ab macOS 15): `DX-Expedition-<Version>-macOS-arm64.dmg` öffnen und
   die App nach „Programme“ ziehen. Die App ist nicht von Apple beglaubigt: beim ersten Start mit
   **Rechtsklick → Öffnen** starten (oder Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“).
   Beim ersten Empfang fragt macOS nach dem Mikrofon – das ist die Soundkarte des Funkgeräts, bitte erlauben.
@@ -136,7 +136,7 @@ neue Version gibt.
 
 **macOS im Überblick:** Soundkarte über CoreAudio, CAT über Hamlib (z. B. IC-705 an `/dev/cu.usbmodem…`),
 Sprachausgabe mit den Mac-Stimmen (`say`), Kennwörter und API-Schlüssel (QRZ.com, LoTW, Cloudlog) im
-Schlüsselbund, Uhr stellen mit `sntp`. Die Einstellungen liegen in `~/.local/share/WSJT-X DX Expedition`.
+Schlüsselbund, Uhr stellen mit `sntp`. Die Einstellungen liegen in `~/.local/share/DX Expedition`.
 
 **Selbst bauen:** `packaging/build_mac.sh` (braucht `brew install gcc fftw hamlib python@3.12`) bzw.
 `packaging\build_windows.ps1` (braucht Python 3). Aus dem Quelltext starten geht auf dem Mac mit

@@ -4,6 +4,7 @@
 1. Bibliothek holen:   git clone https://github.com/lquesada/lq_lib
 2. Linux:    python bauen_lq.py <Ordner lq_lib> g++ build/linux
    Windows:  python bauen_lq.py <Ordner lq_lib> x86_64-w64-mingw32-g++-posix build/win
+   macOS:    python3 bauen_lq.py <Ordner lq_lib> clang++ build/mac
 Die Windows-Fassung wird statisch gebunden und braucht keine weiteren DLLs.
 """
 import glob

@@ -8,7 +8,7 @@ https://github.com/Hamlib/Hamlib/releases/tag/4.7.2
   libwinpthread-1.dll  Laufzeit-Bibliothek (wird von Hamlib gebraucht)
   libgcc_s_seh-1.dll   Laufzeit-Bibliothek (für eine mit „Hamlib aktualisieren“ geladene Hamlib)
 
-WSJT-X DX Expedition benutzt diese Hamlib nur, wenn keine andere da ist. Reihenfolge:
+DX Expedition benutzt diese Hamlib nur, wenn keine andere da ist. Reihenfolge:
   1. eine mit „Hamlib aktualisieren“ geladene Hamlib (Ordner „hamlib“ im Programmordner),
   2. die Hamlib aus einer WS- oder WSJT-X-Installation (C:\WS, C:\WSJT, C:\Program Files\WSJT-X …),
   3. diese hier.

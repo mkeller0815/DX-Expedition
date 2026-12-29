@@ -4,6 +4,7 @@
 1. Quelltext holen:   git clone https://github.com/js8call/js8call     (Stand a7ff1be vom 05.12.2025; Ordner lib)
 2. Linux:    python bauen_js8.py <js8call>/lib gfortran build/linux
    Windows:  python bauen_js8.py <js8call>/lib x86_64-w64-mingw32-gfortran build/win "-L<Ordner mit libfftw3f-3.dll.a> -lfftw3f-3 -static"
+   macOS:    python3 bauen_js8.py <js8call>/lib gfortran build/mac "-static-libgfortran -static-libquadmath -static-libgcc /opt/homebrew/lib/libfftw3f.a"
 Die Windows-Fassung braucht libfftw3f-3.dll neben sich (liegt schon im Ordner decoder).
 
 Der Decoder (lib/js8*, lib/ft8) wird in JS8Call selbst nicht mehr gebaut, liegt dort aber noch. Die Dateien werden
@@ -100,7 +101,8 @@ for it in range(40):
     if r.returncode == 0:
         print("gebaut:", exe, os.path.getsize(exe), "Bytes,", len(files), "Dateien")
         break
-    und = set(re.findall(r"undefined reference to `(\w+?)_?'", r.stderr))
+    und = set(re.findall(r"undefined reference to `(\w+?)_?'", r.stderr)) | \
+        set(re.findall(r'"_(\w+?)_?", referenced from', r.stderr))      # GNU ld bzw. macOS-Linker
     add = []
     for u in sorted(und):
         f = defs.get(u.lower()) or defs.get(u.lower().rstrip("_"))

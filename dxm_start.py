@@ -121,6 +121,8 @@ def dateiende(pfad, zeichen):
 
 def lauf(befehl, zeit=60, env=None):
     """Befehl ausführen: (Rückgabewert oder None bei Zeitüberschreitung, Ausgabe)."""
+    if getattr(sys, "frozen", False) and befehl and befehl[0] == sys.executable:
+        return -1, "(fertige App: kein eigenes Python)"   # sys.executable ist dort die App – sie startete sich selbst
     try:
         x = subprocess.run(befehl, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=HIER,
                            timeout=zeit, env=env or umgebung(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
